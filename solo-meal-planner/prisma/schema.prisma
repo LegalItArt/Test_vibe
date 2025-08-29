@@ -1,0 +1,114 @@
+// Datasource & Generator
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Core Models based on PRD
+model UserProfile {
+  userId      String   @id @db.Uuid
+  email       String   @unique
+  displayName String?
+  createdAt   DateTime @default(now())
+
+  pantry        UserPantry[]
+  preferences   UserPreference?
+  weeklyPlans   WeeklyPlan[]
+  shoppingLists ShoppingList[]
+}
+
+model Ingredient {
+  id           Int      @id @default(autoincrement())
+  name         String   @unique
+  category     String?
+  defaultUnit  String?
+
+  recipeIngredients RecipeIngredient[]
+  pantryItems       UserPantry[]
+}
+
+model UserPantry {
+  id           Int       @id @default(autoincrement())
+  userId       String    @db.Uuid
+  ingredientId Int
+  quantity     Decimal?
+  unit         String?
+  expiresAt    DateTime?
+  updatedAt    DateTime  @default(now())
+
+  user       UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  ingredient Ingredient  @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Recipe {
+  id           Int      @id @default(autoincrement())
+  title        String
+  cuisine      String?
+  difficulty   String?
+  cookTimeMin  Int?
+  calories     Int?
+  instructions Json?
+  imageUrl     String?
+  isActive     Boolean  @default(true)
+
+  ingredients RecipeIngredient[]
+}
+
+model RecipeIngredient {
+  recipeId     Int
+  ingredientId Int
+  amount       Decimal?
+  unit         String?
+  optional     Boolean  @default(false)
+
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, ingredientId])
+}
+
+model UserPreference {
+  userId               String   @id @db.Uuid
+  dislikedIngredientIds Int[]   @default([])
+  allergenIds           Int[]   @default([])
+  preferredCuisines     String[] @default([])
+  avoidCuisines         String[] @default([])
+  maxCookTimeMin        Int?
+  proteinRatioTarget    Decimal?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+}
+
+model WeeklyPlan {
+  id         Int      @id @default(autoincrement())
+  userId     String   @db.Uuid
+  weekStart  DateTime
+  plan       Json
+  createdAt  DateTime @default(now())
+
+  user UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@index([userId, weekStart])
+}
+
+model ShoppingList {
+  id         Int      @id @default(autoincrement())
+  userId     String   @db.Uuid
+  weekStart  DateTime
+  items      Json
+  createdAt  DateTime @default(now())
+
+  user UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@index([userId, weekStart])
+}
